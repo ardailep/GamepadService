@@ -40,7 +40,9 @@ Gamepad.screen(shopFrame, {
 })
 ```
 
-`example/Example.client.luau` is a complete one. To try it: `rojo serve demo.project.json`, or `rojo build demo.project.json -o demo.rbxl`.
+## Demo
+
+Open `GamepadServiceDemo.rbxl` from the [latest release](https://github.com/ardailep/GamepadService/releases/latest) and plug a controller in: a HUD, a window with shop, inventory and settings tabs, tooltips, rebinding and vibration. A `README` module in `Workspace` explains everything. The code is `example/Example.client.luau`; with Rojo, `rojo serve demo.project.json`.
 
 > Roblox does not let a script fire `Activated`. A button connected with plain `Activated:Connect` cannot be pressed from the gamepad: connect it with `Gamepad.click`, or give `Gamepad.hotkey` the function as its third argument.
 
