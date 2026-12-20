@@ -7,13 +7,13 @@
 
 	Where things are in this demo
 		ReplicatedStorage.GamepadService                    the module (this is all you copy into your game)
-		StarterPlayer.StarterPlayerScripts.Example          the demo's LocalScript, a complete use of the module
+		StarterGui.Demo                                     a Menu button, and a frame with a Close button
+		StarterPlayer.StarterPlayerScripts.Example          the LocalScript that connects them to the module
 		Workspace.README                                    this text
 
-	Playing the demo (mouse and keyboard work too)
-		HUD:      Y shop, X inventory, d-pad down settings, L3 or Q dash
-		Window:   d-pad / left stick move, A select, B close, LB / RB tabs, right stick scroll, X sell all (shop)
-		Settings: left / right change a row; "Dash button" rebinds the dash
+	Playing the demo
+		Press any button of your controller: the button pictures appear. Y opens the menu, B closes it.
+		The mouse works too.
 
 
 	1. INSTALL
