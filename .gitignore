@@ -1,4 +1,5 @@
 *.rbxl
+!GamepadServiceDemo.rbxl
 *.rbxlx
 *.lock
 sourcemap.json

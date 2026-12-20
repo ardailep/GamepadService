@@ -10,7 +10,7 @@ Gamepad support for Roblox games, without Roblox's UI selection. Every action ge
 
 ## Install
 
-**Studio**: download `GamepadService.rbxm` and drag it into `ReplicatedStorage`.
+**Studio**: download `GamepadService.rbxm` from the [latest release](https://github.com/ardailep/GamepadService/releases/latest) and drag it into `ReplicatedStorage`. The release also has a demo place to try it in.
 
 **Rojo**: copy the `src` folder into your project and name it `GamepadService`, or add this repository as a git submodule (it has its own `default.project.json`):
 

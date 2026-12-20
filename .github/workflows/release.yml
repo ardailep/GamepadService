@@ -1,0 +1,25 @@
+# Pushing a tag such as v1.0.1 makes a release with the model, the demo place and a zip of the source.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Zip the source
+        run: zip -r "GamepadService-$GITHUB_REF_NAME.zip" src example assets default.project.json demo.project.json README.md LICENSE
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME"
+          GamepadService.rbxm GamepadServiceDemo.rbxl "GamepadService-$GITHUB_REF_NAME.zip"
+          --title "GamepadService $GITHUB_REF_NAME"
+          --notes-file .github/release-notes.md
