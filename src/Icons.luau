@@ -2,6 +2,8 @@
 -- The pictures of a gamepad's buttons. One picture sheet for Xbox and PlayStation; a button that is not on it (or
 -- whose picture has not loaded yet) is drawn in code.
 --   Icons.badge(Enum.KeyCode.ButtonA, 34) -> a GuiObject of 34 pixels
+local ContentProvider = game:GetService("ContentProvider")
+
 local Device = require(script.Parent.Device)
 
 local Icons = {}
@@ -177,11 +179,49 @@ function Icons.drawn(code: Enum.KeyCode, size: number): Frame
 	return letter(code, size)
 end
 
+local came = {} -- [picture] = whether Roblox could fetch it (nil: not asked yet, or not known yet)
+local waiting = {} -- [picture] = the badges made while it is being fetched: { Object, Code, Size }
+
+-- The drawn button in the place of a picture that will never show.
+local function standIn(object: GuiObject, code: Enum.KeyCode, size: number)
+	local plate = Icons.drawn(code, size)
+	plate.Name = "Fallback"
+	plate.AnchorPoint = Vector2.zero
+	plate.Position = UDim2.fromScale(0, 0)
+	plate.Size = UDim2.fromScale(1, 1)
+	plate.ZIndex = object.ZIndex
+	plate.Parent = object
+end
+
+-- Asks Roblox for the picture, once. (ImageLabel.IsLoaded can stay false for a picture that does show, so it is not
+-- what decides: the drawn button would then sit on top of it.)
+local function fetch(image: string)
+	waiting[image] = {}
+	task.spawn(function()
+		local fine = true
+		pcall(function()
+			ContentProvider:PreloadAsync({ image }, function(_, status)
+				fine = status == Enum.AssetFetchStatus.Success
+			end)
+		end)
+		local held = waiting[image]
+		waiting[image] = nil
+		came[image] = fine
+		if not fine then
+			for _, badge in held do
+				if badge.Object.Parent then
+					standIn(badge.Object, badge.Code, badge.Size)
+				end
+			end
+		end
+	end)
+end
+
 -- A square of `size` pixels showing the button.
 function Icons.badge(code: Enum.KeyCode, size: number): GuiObject
 	local sheet = if Device.isPlayStation() then Icons.PlayStation else Icons.Xbox
 	local cell = sheet.Image ~= "" and sheet.Cells[code.Name]
-	if not cell then
+	if not cell or came[sheet.Image] == false then
 		return Icons.drawn(code, size)
 	end
 	local picture = Instance.new("ImageLabel")
@@ -192,22 +232,17 @@ function Icons.badge(code: Enum.KeyCode, size: number): GuiObject
 	picture.Image = sheet.Image
 	picture.ImageRectOffset = Vector2.new(cell[1], cell[2]) * sheet.Pixels
 	picture.ImageRectSize = Vector2.one * cell[3] * sheet.Pixels
-	-- a picture that isn't there (still in moderation, failed to load) would leave an empty square: the drawn button
-	-- stands in front until it has come
-	if not picture.IsLoaded then
-		local plate = Icons.drawn(code, size)
-		plate.Name = "Fallback"
-		plate.Size = UDim2.fromScale(1, 1)
-		plate.Parent = picture
-		task.spawn(function()
-			for _ = 1, 240 do
-				task.wait(0.25)
-				if picture.IsLoaded then
-					plate:Destroy()
-					return
-				end
-			end
-		end)
+	-- a picture that can't be fetched (no permission, moderated) would leave an empty square: it gets the drawn button
+	if came[sheet.Image] == nil then
+		if not waiting[sheet.Image] then
+			fetch(sheet.Image)
+		end
+		local held = waiting[sheet.Image]
+		if held then
+			table.insert(held, { Object = picture, Code = code, Size = size })
+		elseif came[sheet.Image] == false then
+			standIn(picture, code, size)
+		end
 	end
 	return picture
 end
