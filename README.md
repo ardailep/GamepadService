@@ -88,7 +88,8 @@ Gamepad.action("Dash", {
 | `Gamepad.isPlayStation()` | Whether PlayStation pictures are shown |
 | `Gamepad.setStyle(n)` | `1` automatic, `2` Xbox, `3` PlayStation |
 | `Gamepad.buttonName(keyCode)` | `"A"` or `"Cross"`, `"LB"` or `"L1"`... |
-| `Gamepad.icon(keyCode, size)` | The button's picture as a `GuiObject` |
+| `Gamepad.icon(keyCode, size)` | The button's picture as an `ImageLabel` |
+| `Gamepad.show(textLabel, keyCode)` | Puts the picture where a button's name would be written (`nil` removes it) |
 | `Gamepad.vibrate(kind)` | `"Hit"`, `"Crit"`, `"Blast"`, `"Hurt"` or `"Reward"` |
 
 ## Games with their own menu system
@@ -119,7 +120,7 @@ Other options: `Blocked`, `Pressable`, `Listed`, `Sound`, `Focus`, `Input`, `NoS
 
 - The pictures and the highlight are drawn in a `ScreenGui` named `PadHints`. If your game turns other `ScreenGui`s off while a menu is open, leave this one on.
 - The server can require the module too, for example to check saved bindings with `Gamepad.Binds`.
-- **Icons**: `src/Icons.luau` points to an image asset on Roblox. If you see plain buttons drawn in code instead, upload `assets/gamepad-icons.png` yourself and put your asset id in `SHEET`.
+- **Icons**: always pictures. `src/Icons.luau` points to an image asset on Roblox; if the icons are missing in your game, upload `assets/gamepad-icons.png` yourself and put your asset id in `SHEET`.
 
 ## License
 

@@ -22,7 +22,8 @@
 		Gamepad.isDown("Dash")    Gamepad.save() -> what to keep    Gamepad.load(saved)
 	The pad
 		Gamepad.using()    Gamepad.isPlayStation()    Gamepad.setStyle(1 auto / 2 Xbox / 3 PlayStation)
-		Gamepad.icon(code, size) -> the button's picture    Gamepad.vibrate("Hit" / "Crit" / "Blast" / "Hurt" / "Reward")
+		Gamepad.icon(code, size) -> the button's picture    Gamepad.show(textLabel, code?) (the picture for a name)
+		Gamepad.vibrate("Hit" / "Crit" / "Blast" / "Hurt" / "Reward")
 
 	A game with screens of its own tells Gamepad.start(options) what has the pad:
 		Screen = fn -> state?      state = Gamepad.state(name, root), with Gamepad.bindState(state, code, button, run?);
@@ -94,6 +95,7 @@ local Gamepad = {
 	setStyle = Device.setStyle,
 	buttonName = Device.buttonName,
 	icon = Icons.badge,
+	show = Icons.show,
 
 	bind = Binds.assignPad,
 	bindKeys = Binds.assign,
@@ -450,10 +452,6 @@ local function drawBadges()
 			local object = Icons.badge(want.Key, BADGE)
 			object.AnchorPoint = Vector2.new(0.5, 0.5)
 			object.ZIndex = 3
-			local letter = object:FindFirstChild("Letter")
-			if letter then
-				letter.ZIndex = 4
-			end
 			object.Parent = layer
 			badge = { Object = object, Target = want.Target, Pad = pad }
 			badges[id] = badge
