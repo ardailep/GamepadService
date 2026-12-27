@@ -29,7 +29,9 @@
 		Screen = fn -> state?      state = Gamepad.state(name, root), with Gamepad.bindState(state, code, button, run?);
 		                           also Shown = { Key, Target } (a picture only), NoList (no highlight),
 		                           Prefer = fn(item) (where the highlight starts), Follow (look again when the
-		                           highlight moves), Extra = fn(cursor, add) (pictures that go with the highlight)
+		                           highlight moves), Light = true (a small box over the game: only the buttons it
+		                           has are its, the rest and both sticks stay the game's),
+		                           Extra = fn(cursor, add) (pictures that go with the highlight)
 		Hud = fn(add)              the pictures with no screen up: add(code, button)
 		Blocked = fn -> boolean    nothing reacts meanwhile (a dialog)
 		Press = fn(button)         pressing a button no press was registered for
@@ -64,14 +66,17 @@ local DPAD = {
 -- never under the highlight: only there to close or to be pressed by a finger
 local NOT_LISTED = { Close = true, Cancel = true, Blocker = true, Dim = true }
 local LOOK_EVERY = 0.1
+local OTHER_ROW = 3 -- when the highlight's object is gone: a row away counts this much more than a place along the row
 local BADGE = 34 -- pixels
 local LAYER_NAME = "PadHints" -- a game that hides its other screens must keep this one
 local LAYER_ORDER = 100000 -- over everything of the game, so the buttons always show
 local SCROLL_SPEED = 900 -- pixels a second, the right stick held all the way
+local SCROLL_STEP = 0.3 -- of the list's height, for a direction with nothing to stop on
 local HIGHLIGHT = Color3.fromRGB(255, 214, 90)
 local JUMP_ACTION = "PadScreenNoJump"
 local WALK_ACTION = "PadScreenNoWalk"
 local PUSHED, AT_REST = 0.6, 0.3 -- how far over the left stick is for a step, and let go
+local REPEAT_AFTER, REPEAT_EVERY = 0.38, 0.11 -- a direction kept down steps again (seconds)
 
 -- the shake in the hand: Roblox's own waveforms (Enum.HapticEffectType). Every: no sooner than this after the last of
 -- its kind, so fast weapons don't keep the hand buzzing
@@ -120,7 +125,9 @@ local cursorAt = Vector2.zero
 local badges: { [string]: { Object: GuiObject, Target: GuiObject, Pad: string } } = {}
 local stick = 0
 local leftStick = Vector2.zero
-local pushed = false -- the left stick made its step and isn't let go yet
+local pushed: Enum.KeyCode? = nil -- the way the left stick made its step; nil once let go
+local holding: Enum.KeyCode? = nil -- the direction that is kept down, and when it steps again
+local stepAt = 0
 
 ----------------------------------------------------------------------------------------------------
 -- What is on the screen
@@ -332,7 +339,11 @@ local function settle(state: any)
 	for _, item in state.Items do
 		-- a new screen starts at the top left (by the corners: a tall card's middle is lower than its neighbours')
 		local corner = item.AbsolutePosition
-		local value = if same then (centre(item) - cursorAt).Magnitude else math.round(corner.Y / 8) * 100000 + corner.X
+		-- (gone from a row: the one beside it, a card's neighbour, before one on another row)
+		local delta = centre(item) - cursorAt
+		local value = if same
+			then math.abs(delta.X) + OTHER_ROW * math.abs(delta.Y)
+			else math.round(corner.Y / 8) * 100000 + corner.X
 		if not same and state.Prefer and not state.Prefer(item) then
 			value += 1e9
 		end
@@ -343,8 +354,40 @@ local function settle(state: any)
 	highlightOn(best)
 end
 
+-- The list the screen scrolls: the one the highlight is in, else the first there is.
+local function scrollList(): ScrollingFrame?
+	local function scrolls(list: Instance): boolean
+		return list:IsA("ScrollingFrame") and shown(list) and list.AbsoluteCanvasSize.Y > list.AbsoluteWindowSize.Y + 2
+	end
+	local over: Instance? = cursor
+	while over and over ~= current.Root do
+		if scrolls(over) then
+			return over :: ScrollingFrame
+		end
+		over = over.Parent
+	end
+	for _, list in current.Root:GetDescendants() do
+		if scrolls(list) then
+			return list
+		end
+	end
+	return nil
+end
+
+-- Nothing that way to stop on: the list goes on by itself.
+local function scrollOn(direction: Vector2)
+	local list = if direction.Y ~= 0 then scrollList() else nil
+	if list then
+		list.CanvasPosition += Vector2.new(0, direction.Y * list.AbsoluteWindowSize.Y * SCROLL_STEP)
+	end
+end
+
 local function move(direction: Vector2)
-	if not current or not cursor then
+	if not current then
+		return
+	end
+	if not cursor then
+		scrollOn(direction)
 		return
 	end
 	local from = centre(cursor)
@@ -361,6 +404,8 @@ local function move(direction: Vector2)
 	end
 	if best then
 		highlightOn(best, true)
+	else
+		scrollOn(direction)
 	end
 end
 
@@ -396,8 +441,10 @@ end
 -- The pictures there should be now: { [id] = { Key, Target, Shift } }.
 local function wanted(): { [string]: any }
 	local found, onIt, used = {}, {}, {}
+	local hud = false
 	local function add(key: Enum.KeyCode?, target: GuiObject?)
-		if key and target then
+		-- (a light box's buttons are its own, whatever the HUD has on them)
+		if key and target and not (hud and current and current.Binds[key]) then
 			-- two on one button stand side by side
 			local shift = onIt[target] or 0
 			onIt[target] = shift + 1
@@ -420,8 +467,11 @@ local function wanted(): { [string]: any }
 		if cursor and not current.Binds[K.ButtonA] and (not registered or next(registered) ~= nil) then
 			add(K.ButtonA, cursor)
 		end
-		return found
+		if not current.Light then
+			return found
+		end
 	end
+	hud = true
 
 	-- no screen: on the buttons of the HUD
 	if options.Hud then
@@ -564,7 +614,8 @@ function Gamepad.refresh()
 	else
 		cursor = nil
 	end
-	Binds.PadScreen = current ~= nil
+	local taken = current ~= nil and not current.Light -- the pad is the screen's alone
+	Binds.PadScreen = taken
 	report(using)
 
 	-- a screen of the game's: Roblox's own selection stays out of it meanwhile
@@ -579,8 +630,8 @@ function Gamepad.refresh()
 		end
 	end
 	-- A presses here: the character under the screen doesn't jump
-	if (current ~= nil) ~= jumpHeld then
-		jumpHeld = current ~= nil
+	if taken ~= jumpHeld then
+		jumpHeld = taken
 		if jumpHeld then
 			ContextActionService:BindActionAtPriority(
 				JUMP_ACTION,
@@ -595,7 +646,7 @@ function Gamepad.refresh()
 	end
 	-- the left stick moves the highlight here, so it doesn't walk as well. Taken only while at rest: a walk under way
 	-- ends by itself
-	if current == nil then
+	if not taken then
 		if walkHeld then
 			walkHeld = false
 			ContextActionService:UnbindAction(WALK_ACTION)
@@ -634,22 +685,48 @@ local function onScreenInput(key: Enum.KeyCode)
 	end
 end
 
--- One step of the highlight for each push of the left stick.
+-- A direction is down: its step now, and more while it stays down.
+local function hold(key: Enum.KeyCode)
+	holding, stepAt = key, os.clock() + REPEAT_AFTER
+	onScreenInput(key)
+end
+
+local function repeatStep()
+	if not holding or os.clock() < stepAt then
+		return
+	end
+	if not current or blocked() then
+		holding = nil
+		return
+	end
+	stepAt = os.clock() + REPEAT_EVERY
+	onScreenInput(holding)
+end
+
+-- A step of the highlight for each push of the left stick, and on while it is held over.
 local function onLeftStick(at: Vector2)
 	leftStick = at
 	if at.Magnitude < AT_REST then
-		pushed = false
+		if pushed and holding == pushed then
+			holding = nil
+		end
+		pushed = nil
 		return
 	end
-	if pushed or at.Magnitude < PUSHED or not Binds.PadScreen or blocked() then
+	if at.Magnitude < PUSHED or not Binds.PadScreen or blocked() then
 		return
 	end
-	pushed = true
-	-- (up on the stick is +Y)
-	if math.abs(at.X) > math.abs(at.Y) then
-		onScreenInput(if at.X > 0 then K.DPadRight else K.DPadLeft)
-	else
-		onScreenInput(if at.Y > 0 then K.DPadUp else K.DPadDown)
+	-- (up on the stick is +Y; between two ways the one it went stays)
+	local x, y = math.abs(at.X), math.abs(at.Y)
+	if pushed and math.max(x, y) < 1.4 * math.min(x, y) then
+		return
+	end
+	local way = if x > y
+		then (if at.X > 0 then K.DPadRight else K.DPadLeft)
+		else (if at.Y > 0 then K.DPadUp else K.DPadDown)
+	if way ~= pushed then
+		pushed = way
+		hold(way)
 	end
 end
 
@@ -659,6 +736,14 @@ local function onInput(input: InputObject, processed: boolean)
 	end
 	local gamepad = string.find(input.UserInputType.Name, "^Gamepad") ~= nil
 	if gamepad and Binds.PadScreen then
+		if DPAD[input.KeyCode] then
+			hold(input.KeyCode)
+		else
+			onScreenInput(input.KeyCode)
+		end
+		return
+	end
+	if gamepad and current and current.Light and current.Binds[input.KeyCode] then
 		onScreenInput(input.KeyCode)
 		return
 	end
@@ -685,6 +770,9 @@ local function onInput(input: InputObject, processed: boolean)
 end
 
 local function onInputEnded(input: InputObject)
+	if input.KeyCode == holding then
+		holding = nil
+	end
 	for id, action in actions do
 		if action.Released then
 			local keys = (Binds :: any)[id]
@@ -699,11 +787,9 @@ local function scroll(dt: number)
 	if not current or math.abs(stick) < 0.2 then
 		return
 	end
-	for _, list in current.Root:GetDescendants() do
-		if list:IsA("ScrollingFrame") and shown(list) and list.AbsoluteCanvasSize.Y > list.AbsoluteWindowSize.Y + 2 then
-			list.CanvasPosition -= Vector2.new(0, stick * SCROLL_SPEED * dt)
-			return
-		end
+	local list = scrollList()
+	if list then
+		list.CanvasPosition -= Vector2.new(0, stick * SCROLL_SPEED * dt)
 	end
 end
 
@@ -738,6 +824,7 @@ local function connect()
 	RunService.RenderStepped:Connect(function(dt)
 		if Device.using() and not (options.Blocked and options.Blocked()) then
 			scroll(dt)
+			repeatStep()
 			drawBadges()
 			drawHighlight()
 			if options.Focus then

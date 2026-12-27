@@ -3,7 +3,7 @@
 Gamepad support for Roblox games, without Roblox's UI selection. Every action gets a button of its own, its picture drawn on the on-screen button it presses, and lists get a highlight that the d-pad or the left stick moves.
 
 - **Button pictures on your UI**: Xbox or PlayStation, chosen from the controller that is plugged in
-- **Menu navigation**: a highlight over your buttons, `A` presses, `B` goes back, the right stick scrolls
+- **Menu navigation**: a highlight over your buttons, `A` presses, `B` goes back, a direction held down goes on, the right stick scrolls
 - **Actions and rebinding**: keyboard keys and gamepad buttons per action, changeable by the player, easy to save
 - **Haptics**: a few ready-made vibrations
 - While a menu has the gamepad, the character does not jump or walk
